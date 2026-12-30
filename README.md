@@ -74,6 +74,7 @@
 | 组件 | 作用 |
 |---|---|
 | `iptables -t mangle OUTPUT` | 给「源端口命中白名单、且目标不在局域网」的回包打 `fwmark 0x1` |
+| `iptables -t mangle PREROUTING` | 服务在 Docker 容器里经 FORWARD 回包时，按 conntrack 原始目标端口补打标记（必须在路由决策之前完成） |
 | `ip rule` | `fwmark 0x1` 的报文查 `table 100` |
 | `table 100` | 默认路由指向主路由，而不是默认网关 |
 

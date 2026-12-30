@@ -78,6 +78,9 @@ echo
 echo "== 同步脚本 =="
 in_ns "$SRC/payload/pf-return-sync.sh" >/dev/null 2>&1
 check "生成 TCP 标记规则"      bash -c "ip netns exec $NS iptables -t mangle -S OUTPUT | grep -q -- '-p tcp.*--sport 8080'"
+check "生成转发回包标记规则"    bash -c "ip netns exec $NS iptables -t mangle -S PREROUTING | grep -q -- '--ctorigdstport 8080' && ip netns exec $NS iptables -t mangle -S PREROUTING | grep -q -- '--ctdir REPLY'"
+in_ns "$SRC/payload/pf-return-sync.sh" >/dev/null 2>&1
+check "重复同步保持幂等"        bash -c "ip netns exec $NS iptables -t mangle -S PREROUTING | grep -c -- '--ctorigdstport' | grep -qx 1"
 check "ip rule 已创建"         bash -c "ip netns exec $NS ip rule show | grep -q 'fwmark 0x1 lookup 100'"
 check "table 100 指向网关"     bash -c "ip netns exec $NS ip route show table 100 | grep -q 'default via $GW_IP'"
 check "规则注释正确"           bash -c "ip netns exec $NS iptables -t mangle -S OUTPUT | grep -q -- '--sport 8080'"
@@ -86,12 +89,14 @@ echo
 echo "== 交互式添加 UDP =="
 printf '1\n53/udp\n\n0\n' | in_ns "$SRC/payload/pf-return" >/dev/null 2>&1
 check "UDP 规则已生成"         bash -c "ip netns exec $NS iptables -t mangle -S OUTPUT | grep -q -- '-p udp.*--sport 53'"
+check "UDP 转发回包规则已生成"  bash -c "ip netns exec $NS iptables -t mangle -S PREROUTING | grep -q -- '-p udp.*--ctorigdstport 53'"
 check "白名单含 53/udp"        bash -c "grep -qx '53/udp' $TMP/ports.conf"
 
 echo
 echo "== 交互式删除 UDP =="
 printf '2\n53/udp\n0\n' | in_ns "$SRC/payload/pf-return" >/dev/null 2>&1
 check "UDP 规则已移除"         bash -c "! ip netns exec $NS iptables -t mangle -S OUTPUT | grep -q -- '-p udp.*--sport 53'"
+check "UDP 转发回包规则已移除"  bash -c "! ip netns exec $NS iptables -t mangle -S PREROUTING | grep -q -- '-p udp.*--ctorigdstport 53'"
 check "白名单不含 53/udp"      bash -c "! grep -qx '53/udp' $TMP/ports.conf"
 
 echo

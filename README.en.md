@@ -75,6 +75,7 @@ return packet ──iptables mark 0x1──▶ ip rule 100 ──▶ table 100 �
 | Component | Role |
 |---|---|
 | `iptables -t mangle OUTPUT` | Marks return packets whose **source port** is whitelisted and whose destination is outside the LAN with `fwmark 0x1` |
+| `iptables -t mangle PREROUTING` | For services in Docker containers returning via FORWARD, marks by conntrack original destination port (must happen before the routing decision) |
 | `ip rule` | Packets with `fwmark 0x1` consult `table 100` |
 | `table 100` | Default route points at the main router instead of the default gateway |
 

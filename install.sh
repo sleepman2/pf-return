@@ -3,7 +3,7 @@
 # 用法: sudo ./install.sh [选项]
 set -euo pipefail
 
-VERSION="1.1.1"
+VERSION="1.1.2"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PAYLOAD="$SCRIPT_DIR/payload"
 
@@ -79,6 +79,10 @@ if [ "$DO_UNINSTALL" -eq 1 ]; then
     iptables -t mangle -L OUTPUT --line-numbers -n 2>/dev/null \
         | awk '/^[0-9]+/ && /MARK/ && /spt:[0-9]+/ {print $1}' | sort -rn \
         | while read -r n; do iptables -t mangle -D OUTPUT "$n" >/dev/null 2>&1 || true; done
+
+    iptables -t mangle -L PREROUTING --line-numbers -n 2>/dev/null \
+        | awk '/^[0-9]+/ && /MARK/ && /ctorigdstport/ {print $1}' | sort -rn \
+        | while read -r n; do iptables -t mangle -D PREROUTING "$n" >/dev/null 2>&1 || true; done
 
     ip rule del fwmark "$MARK" lookup "$TABLE" >/dev/null 2>&1 || true
     ip route flush table "$TABLE" >/dev/null 2>&1 || true

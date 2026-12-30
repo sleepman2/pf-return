@@ -2,6 +2,19 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.1.2] - 2026-12-30
+
+### 新增
+
+- **转发回包处理（Docker 容器场景）**：服务跑在 Docker bridge 容器里时，回包经 FORWARD 路径返回，OUTPUT 链的源端口规则够不着。在 `mangle PREROUTING` 按 conntrack 原始目标端口（`--ctdir REPLY --ctorigdstport <端口>`）补一组标记规则——标记必须放在 PREROUTING，路由决策发生在 FORWARD 之前
+- 同步脚本在重建前一并清理 PREROUTING 旧规则，`pf-return -s` 重复执行保持幂等
+- 卸载脚本同步清理 PREROUTING 标记规则
+
+### 说明
+
+- 转发回包规则不限定入接口（不写 `-i docker0`），Docker 自定义网络同样适用；代价是其他经过本机转发的流量若原始目标端口正好命中白名单，也会被标记走主路由
+- UDP 走同一逻辑；规则生成已验证，转发回包的实际效果未单独实测
+
 ## [1.1.1] - 2026-10-26
 
 ### 新增

@@ -3,7 +3,7 @@
 # 支持 TCP / UDP，幂等，可反复执行，支持中英文输出。
 set -u
 
-VERSION="1.1.1"
+VERSION="1.1.2"
 
 LANG_CLI=""
 while [ $# -gt 0 ]; do
@@ -92,6 +92,13 @@ for n in $NUMS; do
     iptables -t mangle -D OUTPUT "$n" >/dev/null 2>&1
 done
 
+# 清掉 Docker 等转发回包（PREROUTING / FORWARD 路径）的旧标记规则
+NUMS=$(iptables -t mangle -L PREROUTING --line-numbers -n 2>/dev/null \
+       | awk '/^[0-9]+/ && /MARK/ && /ctorigdstport/ {print $1}' | sort -rn)
+for n in $NUMS; do
+    iptables -t mangle -D PREROUTING "$n" >/dev/null 2>&1
+done
+
 # 3) 解析白名单条目：<端口>[/tcp|/udp|/both]，不带协议默认 tcp
 parse_entry() {
     local e=$1 p pr
@@ -109,6 +116,12 @@ add_rule() {
     local p=$1 proto=$2
     if ! iptables -t mangle -A OUTPUT -p "$proto" -m "$proto" --sport "$p" \
             ! -d "$LAN_CIDR" -m comment --comment "$COMMENT" \
+            -j MARK --set-xmark "${MARK}/0xffffffff" 2>/tmp/.pf-return.err; then
+        echo "$(t err_port "$p" "$proto" "$(tr '\n' ' ' </tmp/.pf-return.err)")" >&2
+        exit 1
+    fi
+    if ! iptables -t mangle -A PREROUTING -p "$proto" -m conntrack --ctdir REPLY \
+            --ctorigdstport "$p" ! -d "$LAN_CIDR" -m comment --comment "$COMMENT" \
             -j MARK --set-xmark "${MARK}/0xffffffff" 2>/tmp/.pf-return.err; then
         echo "$(t err_port "$p" "$proto" "$(tr '\n' ' ' </tmp/.pf-return.err)")" >&2
         exit 1
